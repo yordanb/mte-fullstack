@@ -39,6 +39,7 @@ export default function DriveSync({ onBack }: { onBack: () => void }) {
   const [loading, setLoading] = useState(false)
   const [job, setJob] = useState<Job | null>(null)
   const [busyId, setBusyId] = useState('')
+  const [notice, setNotice] = useState<{ file: DriveFile; message: string; synced_at?: string | null } | null>(null)
   const canUpload = can('import', 'add')
 
   const load = async () => {
@@ -80,23 +81,29 @@ export default function DriveSync({ onBack }: { onBack: () => void }) {
     }
   }
 
-  const sync = async (f: DriveFile) => {
+  const sync = async (f: DriveFile, force = false) => {
     if (!f.supported) return
     setBusyId(f.id)
     setMsg('')
+    setNotice(null)
     setJob({
       import_id: '', filename: f.name, module: f.module ?? '',
       module_label: f.module_label ?? '', status: 'PROCESSING',
       total_rows: 0, processed_rows: 0, ok_rows: 0, fail_rows: 0,
     })
     try {
-      const r = await syncDriveFile(f.id, f.name)
+      const r = await syncDriveFile(f.id, f.name, { modified_time: f.modified_time, force })
+      if (r.status === 'SKIPPED') {
+        setJob(null)
+        setNotice({ file: f, message: r.message ?? 'File sudah disync.', synced_at: r.synced_at })
+        return
+      }
       setJob({
-        import_id: r.import_id, filename: r.filename, module: r.module,
-        module_label: r.module_label, status: r.status,
+        import_id: r.import_id, filename: r.filename ?? f.name, module: r.module ?? '',
+        module_label: r.module_label ?? '', status: r.status,
         total_rows: 0, processed_rows: 0, ok_rows: 0, fail_rows: 0,
       })
-      poll(r.import_id)
+      poll(r.import_id).then(() => load())
     } catch (e) {
       setMsg(`Sync gagal: ${errMsg(e)}`)
       setJob(null)
@@ -129,6 +136,24 @@ export default function DriveSync({ onBack }: { onBack: () => void }) {
       </div>
 
       {msg && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-theme-sm text-red-700">{msg}</p>}
+
+      {notice && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-theme-sm text-amber-800">
+          <span>
+            <b>{notice.file.name}</b>: {notice.message}
+            {notice.synced_at ? ` (sync terakhir: ${fmtDT(notice.synced_at)})` : ''}
+          </span>
+          {canUpload && (
+            <button
+              className="rounded-lg border border-amber-400 px-3 py-1.5 text-theme-sm font-medium hover:bg-amber-100"
+              onClick={() => sync(notice.file, true)}
+              disabled={busyId === notice.file.id || job?.status === 'PROCESSING'}
+            >
+              Tetap sync ulang
+            </button>
+          )}
+        </div>
+      )}
 
       {resp && (
         <div className="rounded-2xl border border-gray-200 bg-white p-4 text-theme-sm dark:border-gray-700 dark:bg-gray-900">
@@ -202,6 +227,7 @@ export default function DriveSync({ onBack }: { onBack: () => void }) {
               <th className="p-3">No</th>
               <th className="p-3">Nama File</th>
               <th className="p-3">Modified</th>
+              <th className="p-3">Sync Terakhir</th>
               <th className="p-3">Data yang diupdate</th>
               <th className="p-3">Status</th>
               <th className="p-3">Aksi</th>
@@ -213,6 +239,22 @@ export default function DriveSync({ onBack }: { onBack: () => void }) {
                 <td className="p-3">{i + 1}</td>
                 <td className="p-3 font-medium">{f.name}</td>
                 <td className="p-3 whitespace-nowrap text-gray-500">{fmtDT(f.modified_time)}</td>
+                <td className="p-3 whitespace-nowrap">
+                  {f.in_progress ? (
+                    <span className="text-amber-700">Sedang diproses...</span>
+                  ) : f.last_sync_at ? (
+                    <div className="flex flex-col">
+                      <span>{fmtDT(f.last_sync_at)}</span>
+                      {f.changed_since_sync ? (
+                        <span className="text-theme-xs text-amber-700">File berubah sejak sync terakhir</span>
+                      ) : (
+                        <span className="text-theme-xs text-green-700">Sudah disync</span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-gray-400">Belum pernah</span>
+                  )}
+                </td>
                 <td className="p-3">{f.module_label ?? <span className="text-gray-400">tidak dikenali</span>}</td>
                 <td className="p-3">
                   <span className={`rounded-full px-2 py-0.5 text-theme-xs font-semibold ${
@@ -223,7 +265,7 @@ export default function DriveSync({ onBack }: { onBack: () => void }) {
                 <td className="p-3">
                   <button
                     className="rounded-lg bg-brand-500 px-3 py-1.5 text-theme-sm text-white disabled:opacity-40"
-                    disabled={!f.supported || !canUpload || busyId === f.id || job?.status === 'PROCESSING'}
+                    disabled={!f.supported || !canUpload || f.in_progress || busyId === f.id || job?.status === 'PROCESSING'}
                     onClick={() => sync(f)}
                   >
                     {busyId === f.id ? 'Mengunduh...' : 'Sync'}
@@ -233,12 +275,12 @@ export default function DriveSync({ onBack }: { onBack: () => void }) {
             ))}
             {resp && resp.files.length === 0 && (
               <tr>
-                <td className="p-4 text-center text-gray-500" colSpan={6}>Belum ada file di folder Google Drive.</td>
+                <td className="p-4 text-center text-gray-500" colSpan={7}>Belum ada file di folder Google Drive.</td>
               </tr>
             )}
             {!resp && loading && (
               <tr>
-                <td className="p-4 text-center text-gray-500" colSpan={6}>Memuat daftar file...</td>
+                <td className="p-4 text-center text-gray-500" colSpan={7}>Memuat daftar file...</td>
               </tr>
             )}
           </tbody>

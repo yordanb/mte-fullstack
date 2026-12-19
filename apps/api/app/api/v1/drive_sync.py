@@ -214,12 +214,33 @@ async def _run_sync(import_id: str, module: str, filename: str,
 
 # ---------------------------------------------------------------- endpoints
 @router.get("/files", dependencies=[Depends(require_menu("import", "view"))])
-async def drive_files():
+async def drive_files(db: AsyncSession = Depends(get_db)):
     try:
         files, mode = await list_drive_files()
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, f"Gagal membaca folder Google Drive: {e}")
     out = _decorate(files)
+    # Info sync terakhir per file (dari riwayat imports).
+    sync_rows = (await db.execute(text(
+        "SELECT id, drive_file_id, drive_modified_time, status, created_at "
+        "FROM imports WHERE drive_file_id IS NOT NULL ORDER BY created_at DESC"))).mappings().all()
+    last_committed: dict[str, dict] = {}
+    in_progress: set[str] = set()
+    for r in sync_rows:
+        fid = r["drive_file_id"]
+        if r["status"] == "PROCESSING":
+            in_progress.add(fid)
+        if r["status"] == "COMMITTED" and fid not in last_committed:
+            last_committed[fid] = dict(r)
+    for f in out:
+        lc = last_committed.get(f["id"])
+        f["synced"] = bool(lc)
+        f["last_sync_at"] = lc["created_at"].isoformat() if lc and lc.get("created_at") else None
+        f["last_sync_import_id"] = str(lc["id"]) if lc else None
+        f["changed_since_sync"] = bool(
+            lc and f.get("modified_time") and lc.get("drive_modified_time")
+            and f["modified_time"] != lc["drive_modified_time"])
+        f["in_progress"] = f["id"] in in_progress
     hint = None
     if not out:
         hint = ("Folder tidak menampilkan file. Pastikan folder di-share "
@@ -243,15 +264,19 @@ async def drive_sync(
 ):
     file_id = str(body.get("file_id") or "").strip()
     file_name = str(body.get("file_name") or "").strip()
+    modified_time = str(body.get("modified_time") or "").strip() or None
+    force = bool(body.get("force"))
     if not file_id:
         raise HTTPException(400, "file_id wajib diisi")
-    if not file_name:
-        # Coba cari nama dari daftar folder.
+    if not file_name or modified_time is None:
+        # Lengkapi nama/modified time dari daftar folder.
         try:
             files, _ = await list_drive_files()
             hit = next((f for f in files if f["id"] == file_id), None)
             if hit:
-                file_name = hit["name"]
+                file_name = file_name or hit["name"]
+                if modified_time is None:
+                    modified_time = hit.get("modified_time")
         except Exception:  # noqa: BLE001
             pass
     if not file_name:
@@ -259,6 +284,23 @@ async def drive_sync(
     module = detect_module(file_name)
     if not module:
         raise HTTPException(400, f"Jenis file tidak dikenali untuk diupdate: {file_name}")
+    if not force:
+        running = (await db.execute(text(
+            "SELECT id FROM imports WHERE drive_file_id=:f AND status='PROCESSING' "
+            "ORDER BY created_at DESC LIMIT 1"), {"f": file_id})).scalar()
+        if running:
+            return {"status": "SKIPPED", "reason": "in_progress", "import_id": str(running),
+                    "message": "File ini masih diproses. Tunggu sampai selesai."}
+        prev = (await db.execute(text(
+            "SELECT id, created_at FROM imports WHERE drive_file_id=:f AND status='COMMITTED' "
+            "AND COALESCE(drive_modified_time,'') = COALESCE(:m,'') "
+            "ORDER BY created_at DESC LIMIT 1"),
+            {"f": file_id, "m": modified_time})).mappings().first()
+        if prev:
+            synced_at = prev["created_at"].isoformat() if prev["created_at"] else None
+            return {"status": "SKIPPED", "reason": "already_synced",
+                    "import_id": str(prev["id"]), "synced_at": synced_at,
+                    "message": "File ini sudah disync dan tidak berubah sejak sync terakhir."}
     try:
         content = await download_pub_file(file_id)
     except HTTPException:
@@ -269,9 +311,11 @@ async def drive_sync(
         raise HTTPException(413, "File terlalu besar")
     sheet = SHEET_BY_MODULE[module]
     res = await db.execute(text(
-        "INSERT INTO imports(filename,sheet,status,total_rows,uploaded_by) "
-        "VALUES (:fn,:sh,'PROCESSING',0,:u) RETURNING id"),
-        {"fn": file_name[:300], "sh": sheet, "u": user["username"]})
+        "INSERT INTO imports(filename,sheet,status,total_rows,uploaded_by,"
+        "drive_file_id,drive_modified_time) "
+        "VALUES (:fn,:sh,'PROCESSING',0,:u,:fid,:mt) RETURNING id"),
+        {"fn": file_name[:300], "sh": sheet, "u": user["username"],
+         "fid": file_id, "mt": modified_time})
     import_id = str(res.scalar_one())
     await db.commit()
     bg.add_task(_run_sync, import_id, module, file_name, content, user["username"])
@@ -283,7 +327,8 @@ async def drive_sync(
 async def drive_sync_status(import_id: str, db: AsyncSession = Depends(get_db)):
     row = (await db.execute(text(
         "SELECT id, filename, sheet, status, total_rows, ok_rows, fail_rows, "
-        "processed_rows, errors, uploaded_by, created_at "
+        "processed_rows, errors, uploaded_by, created_at, "
+        "drive_file_id, drive_modified_time "
         "FROM imports WHERE id=:i"), {"i": import_id})).mappings().first()
     if not row:
         raise HTTPException(404, "Import tidak ditemukan")

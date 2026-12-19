@@ -368,6 +368,8 @@ export type DriveFile = {
   id: string; name: string; mime_type?: string | null
   modified_time?: string | null; size?: string | null
   module: string | null; module_label: string | null; supported: boolean
+  synced?: boolean; last_sync_at?: string | null; last_sync_import_id?: string | null
+  changed_since_sync?: boolean; in_progress?: boolean
 }
 
 export type DriveFilesResp = {
@@ -381,11 +383,17 @@ export async function fetchDriveFiles(): Promise<DriveFilesResp> {
   return r.data
 }
 
-export async function syncDriveFile(file_id: string, file_name: string) {
-  const r = await api.post('/v1/drive/sync', { file_id, file_name })
+export async function syncDriveFile(
+  file_id: string, file_name: string,
+  opts?: { modified_time?: string | null; force?: boolean },
+) {
+  const r = await api.post('/v1/drive/sync', {
+    file_id, file_name, modified_time: opts?.modified_time ?? null, force: opts?.force ?? false,
+  })
   return r.data as {
-    import_id: string; module: string; module_label: string
-    filename: string; status: string
+    import_id: string; module?: string; module_label?: string
+    filename?: string; status: string
+    reason?: string; message?: string; synced_at?: string | null
   }
 }
 
