@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     yazu_pumping_dc_gid_mhp: int = 359555334
     yazu_pumping_dc_gid_booster: int = 1301719762
 
+    # Google Drive sync "Update Data" — folder publik (share: anyone with link).
+    # drive_api_key opsional; tanpa key, daftar file diambil dari halaman
+    # embedded folder publik. Unduhan file dilakukan via link publik.
+    drive_folder_id: str = "1nlb4LPbX68CiB4V6QXJ-O9hc-vlqrKi4"
+    drive_api_key: str = ""
+
     @field_validator("database_url", mode="before")
     @classmethod
     def _force_asyncpg(cls, v: str) -> str:

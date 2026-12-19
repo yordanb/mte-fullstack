@@ -364,6 +364,39 @@ export async function fetchLatestImport(sheet?: string): Promise<ImportStatus | 
   return r.data?.id ? r.data : null
 }
 
+export type DriveFile = {
+  id: string; name: string; mime_type?: string | null
+  modified_time?: string | null; size?: string | null
+  module: string | null; module_label: string | null; supported: boolean
+}
+
+export type DriveFilesResp = {
+  folder_id: string; folder_url: string; mode: string
+  modules: { key: string; label: string; description: string }[]
+  files: DriveFile[]; hint?: string | null
+}
+
+export async function fetchDriveFiles(): Promise<DriveFilesResp> {
+  const r = await api.get('/v1/drive/files')
+  return r.data
+}
+
+export async function syncDriveFile(file_id: string, file_name: string) {
+  const r = await api.post('/v1/drive/sync', { file_id, file_name })
+  return r.data as {
+    import_id: string; module: string; module_label: string
+    filename: string; status: string
+  }
+}
+
+export async function fetchDriveSyncStatus(id: string) {
+  const r = await api.get(`/v1/drive/sync/${id}`)
+  return r.data as ImportStatus & {
+    sheet?: string | null; module?: string | null; module_label?: string | null
+    errors?: unknown
+  }
+}
+
 export type DbrRow = {
   id: number; date: string; cn: string; section?: string | null
   trouble?: string | null; code?: string | null; hm_start?: string | null

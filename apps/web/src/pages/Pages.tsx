@@ -3,6 +3,7 @@ import { fetchLatestPerUnit, fetchResults, fetchFleetAlerts, uploadExcel, fetchI
 import { setGlandPacking } from '../api/client'
 import { DatePicker } from '../components/DatePicker'
 import { VesselTable } from '../components/Widgets'
+import DriveSync from './DriveSync'
 
 export function Dashboard() {
   const [vessel, setVessel] = useState('')
@@ -278,6 +279,7 @@ function UploadCard(props: {
 }
 
 export function ImportPage() {
+  const [syncOpen, setSyncOpen] = useState(false)
   const [msg, setMsg] = useState('')
   const [fname, setFname] = useState('')
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null)
@@ -336,13 +338,22 @@ export function ImportPage() {
       </div>
     )
   }
+  if (syncOpen) return <DriveSync onBack={() => setSyncOpen(false)} />
   const tile = 'flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md'
   const tileHead = 'flex items-center gap-3'
   const tileIcon = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600'
   const fileBtn = 'cursor-pointer rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-2 text-theme-sm text-gray-600 hover:bg-gray-100'
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-theme-sm text-gray-500">Unggah file Excel untuk memperbarui data operasional</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-theme-sm text-gray-500">Unggah file Excel untuk memperbarui data operasional</p>
+        <button
+          className="rounded-lg border border-brand-500 bg-brand-500 px-4 py-2 text-theme-sm font-medium text-white hover:opacity-90"
+          onClick={() => setSyncOpen(true)}
+        >
+          Sync Google Drive
+        </button>
+      </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <div className={tile}>
           <div className={tileHead}>
