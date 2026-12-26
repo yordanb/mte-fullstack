@@ -4,6 +4,7 @@ Endpoint hanya menyusun data (kontrak JSON sama dengan template HTML); cetak/PDF
 dilakukan di browser memakai template `apps/web/public/fui/`.
 """
 from datetime import date
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
@@ -11,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, require_menu
 from app.db.session import get_db
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/fui/generate", tags=["fui"])
 
@@ -75,7 +78,7 @@ async def generate(cn: str = Query(..., min_length=2),
 
     # HM / SMR terakhir dari oil lab, fallback ke DBR.
     smr_raw = (await db.execute(text(
-        "SELECT MAX(unit_time) FROM oil_lab_result WHERE UPPER(vesselid)=:c"),
+        "SELECT MAX(unit_time) FROM oil_lab_result WHERE UPPER(TRIM(vesselid))=:c"),
         {"c": unit})).scalar()
     if smr_raw is None:
         smr_raw = (await db.execute(text(
@@ -116,20 +119,27 @@ async def generate(cn: str = Query(..., min_length=2),
     } for r in reversed(dbr_rows)]
 
     # 10 oil terakhir per component (tabel Technical Data Analyst) + kondisi terbaru.
-    oil_rows = (await db.execute(text(
-        "SELECT * FROM ("
-        " SELECT unit_id, lab_no::text AS lab_no, sample_date, date_taken, "
-        " ROUND(EXTRACT(EPOCH FROM (date_taken - sample_date)) / 86400, 1) AS lead_time, "
-        " oil_weight, unit_time, unit_time_oils, "
-        " visc, fuel, soot, oxi, nitr, water, tbn, si, fe, cu, al, cr, pb, na, "
-        " grade_visc, grade_fuel, grade_soot, grade_oxi, grade_nitr, grade_water, grade_tbn, "
-        " grade_si, grade_fe, grade_cu, grade_al, grade_cr, grade_pb, grade_na, "
-        " \"condition\", english_description, "
-        " ROW_NUMBER() OVER (PARTITION BY unit_id "
-        "   ORDER BY sample_date DESC NULLS LAST, lab_no DESC) AS rn "
-        " FROM oil_lab_result WHERE UPPER(vesselid)=:c"
-        ") t WHERE rn <= :lim ORDER BY unit_id, rn"),
-        {"c": unit, "lim": MAX_OIL})).mappings().all()
+    # Bila query ini gagal, payload lain tetap dikirim (tabel kosong) supaya halaman
+    # tidak blank; frontend menyusun tabel dari /v1/results sebagai fallback.
+    try:
+        oil_rows = (await db.execute(text(
+            "SELECT * FROM ("
+            " SELECT unit_id, lab_no::text AS lab_no, sample_date, date_taken, "
+            " ROUND(EXTRACT(EPOCH FROM (date_taken - sample_date)) / 86400, 1) AS lead_time, "
+            " oil_weight, unit_time, unit_time_oils, "
+            " visc, fuel, soot, oxi, nitr, water, tbn, si, fe, cu, al, cr, pb, na, "
+            " grade_visc, grade_fuel, grade_soot, grade_oxi, grade_nitr, grade_water, grade_tbn, "
+            " grade_si, grade_fe, grade_cu, grade_al, grade_cr, grade_pb, grade_na, "
+            " \"condition\", english_description, "
+            " ROW_NUMBER() OVER (PARTITION BY unit_id "
+            "   ORDER BY sample_date DESC NULLS LAST, lab_no DESC) AS rn "
+            " FROM oil_lab_result WHERE UPPER(TRIM(vesselid))=:c"
+            ") t WHERE rn <= :lim ORDER BY unit_id, rn"),
+            {"c": unit, "lim": MAX_OIL})).mappings().all()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("fui/generate: query oil %s gagal: %s", unit, exc)
+        await db.rollback()
+        oil_rows = []
 
     tables: dict[str, dict] = {}
     latest = []
@@ -252,6 +262,7 @@ async def generate(cn: str = Query(..., min_length=2),
             "unit": unit,
             "dbr_rows": len(daily),
             "oil_rows": len(oils),
+            "oil_tables": len(oil_tables),
             "suggest_rows": len(sugg),
         },
     }

@@ -577,13 +577,69 @@ export type FuiPayload = {
   followUpRows: FuiFollowupRow[]
   signOff: { actionDate: string; hmUnit: string; mechanic: string; signatureUrl: string }
   found?: boolean
-  source?: { unit: string; dbr_rows: number; oil_rows: number; suggest_rows: number }
+  source?: {
+    unit: string; dbr_rows: number; oil_rows: number
+    oil_tables?: number; suggest_rows: number
+  }
 }
 
 /** Prefill FUI dari DB (equipment + DBR + oil + saran follow-up). */
 export async function fetchFuiGenerate(cn: string): Promise<FuiPayload> {
   const r = await api.get('/v1/fui/generate', { params: { cn } })
   return r.data as FuiPayload
+}
+
+/* ---------------------------------------------------------------------------
+   Tabel "10 oil terakhir per component" untuk blok Technical Data Analyst.
+   Caranya sama dengan halaman FUI: daftar component dari `fetchVesselUnits`,
+   lalu `fetchResults` per component dan ambil 10 sample terbaru.
+   --------------------------------------------------------------------------- */
+
+const OIL_GRADE_KEYS = [
+  'visc', 'fuel', 'soot', 'oxi', 'nitr', 'water', 'tbn',
+  'si', 'fe', 'cu', 'al', 'cr', 'pb', 'na',
+] as const
+
+function dmy(v?: string | null): string {
+  if (!v) return ''
+  const d = new Date(v)
+  if (isNaN(d.getTime())) return String(v)
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  return `${dd}/${mm}/${d.getFullYear()}`
+}
+
+function toFuiOilRow(l: LabRow): FuiOilRow {
+  const raw = l as unknown as Record<string, unknown>
+  const num = (k: string) => (typeof raw[k] === 'number' ? raw[k] as number : null)
+  const grades: Record<string, string | null> = {}
+  for (const k of OIL_GRADE_KEYS) {
+    const g = raw[`grade_${k}`]
+    grades[k] = typeof g === 'string' ? g : null
+  }
+  const row: Record<string, unknown> = {
+    labNo: l.lab_no || '',
+    sample: dmy(l.sample_date),
+    taken: dmy(l.date_taken),
+    leadTime: l.lead_time ?? null,
+    oil: l.oil_weight ?? '',
+    hm: num('unit_time'),
+    hmOil: num('unit_time_oils'),
+    grades,
+    condition: l.condition || '',
+  }
+  for (const k of OIL_GRADE_KEYS) row[k] = num(k)
+  return row as unknown as FuiOilRow
+}
+
+/** 10 oil terbaru per component milik 1 unit — sama seperti submenu FUI. */
+export async function fetchFuiOilTables(vesselid: string): Promise<FuiOilTable[]> {
+  const units = await fetchVesselUnits(vesselid)
+  const perUnit = await Promise.all(units.map(async (unit) => {
+    const rows = (await fetchResults(vesselid, unit)).slice(0, 10).map(toFuiOilRow)
+    return { unit, condition: rows[0]?.condition ?? '', rows }
+  }))
+  return perUnit.filter((t) => t.rows.length > 0)
 }
 
 /** Boleh tulis (inputer/admin). Viewer read-only. */

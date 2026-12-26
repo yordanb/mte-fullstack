@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  fetchEquipment, fetchFuiGenerate, errMsg,
+  fetchEquipment, fetchFuiGenerate, fetchFuiOilTables, errMsg,
   type FuiDailyRow, type FuiFollowupRow, type FuiPayload,
 } from '../api/client'
 
@@ -136,13 +136,20 @@ export default function FuiGeneratePage() {
     try {
       setBusy(true); setMsg('')
       const payload = await fetchFuiGenerate(unit)
+      // Tabel "10 oil terakhir per component": cara sama seperti submenu FUI
+      // (daftar component + fetchResults per component).
+      let comps = payload.oilTables?.length ?? 0
+      try {
+        const tables = await fetchFuiOilTables(unit)
+        if (tables.length) { payload.oilTables = tables; comps = tables.length }
+      } catch { /* biarkan pakai oilTables dari payload / narasi analyst */ }
       payload.followUpRows = emptyFollowups(payload.followUpRows)
       setData(payload)
       setCn(unit)
       const src = payload.source
       setMsg(payload.found === false
         ? `${unit} tidak ada di master Equipment — data DBR/oil tetap dimuat bila ada.`
-        : `Dimuat: ${src?.dbr_rows ?? 0} baris DBR, ${src?.oil_rows ?? 0} component oil, ` +
+        : `Dimuat: ${src?.dbr_rows ?? 0} baris DBR, ${comps} component oil, ` +
           `${src?.suggest_rows ?? 0} saran.`)
     } catch (e) { setMsg(`gagal: ${errMsg(e)}`) }
     finally { setBusy(false) }
@@ -404,7 +411,7 @@ export default function FuiGeneratePage() {
               style={{ height: SHEET_H * scale }}>
               <iframe
                 ref={frameRef}
-                src="/fui/index.html?embed=1"
+                src="/fui/index.html?embed=1&v=4"
                 title="FUI A4"
                 onLoad={() => setReady(true)}
                 className="absolute top-0 left-0 border-0 bg-white"

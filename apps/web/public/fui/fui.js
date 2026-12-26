@@ -232,7 +232,7 @@
       return t && Array.isArray(t.rows) && t.rows.length > 0;
     });
     if (oil && !hasTables) oil.innerHTML = '';
-    if (hasTables) {
+    if (hasTables && oil) {
       if (img) img.hidden = true;
       if (txt) txt.hidden = true;
       renderOilTables(tables);
