@@ -545,6 +545,19 @@ export type FuiFollowupRow = {
   cause: string; alternativeAction: string; actionTaken: string
 }
 
+export type FuiOilRow = {
+  labNo: string; sample: string; taken: string; leadTime?: number | null
+  oil: string; hm?: number | null; hmOil?: number | null
+  visc?: number | null; fuel?: number | null; soot?: number | null
+  oxi?: number | null; nitr?: number | null; water?: number | null; tbn?: number | null
+  si?: number | null; fe?: number | null; cu?: number | null; al?: number | null
+  cr?: number | null; pb?: number | null; na?: number | null
+  grades: Record<string, string | null>
+  condition: string
+}
+
+export type FuiOilTable = { unit: string; condition: string; rows: FuiOilRow[] }
+
 export type FuiPayload = {
   company: { name: string; tagline: string; logo: string }
   document: { title: string; unitCode: string }
@@ -559,6 +572,7 @@ export type FuiPayload = {
   }
   labels: { unitCode: string }
   technicalDataAnalyst: { image: string; text: string }
+  oilTables?: FuiOilTable[]
   dailyBreakdown: FuiDailyRow[]
   followUpRows: FuiFollowupRow[]
   signOff: { actionDate: string; hmUnit: string; mechanic: string; signatureUrl: string }

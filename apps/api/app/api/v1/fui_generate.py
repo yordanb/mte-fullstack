@@ -21,6 +21,9 @@ ROMAN = ("I", "II", "III", "IV", "V", "VI",
 
 MAX_DAILY = 8
 MAX_FOLLOWUP = 4
+MAX_OIL = 10
+OIL_PARAMS = ("visc", "fuel", "soot", "oxi", "nitr", "water", "tbn",
+              "si", "fe", "cu", "al", "cr", "pb", "na")
 
 
 def _hm(v) -> str:
@@ -32,6 +35,17 @@ def _hm(v) -> str:
     except (TypeError, ValueError):
         return str(v)
     return str(int(f)) if f == int(f) else f"{f:g}"
+
+
+def _num(v):
+    """Angka bersih untuk JSON (Decimal -> float/int, None tetap None)."""
+    if v is None:
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return v
+    return int(f) if f == int(f) else f
 
 
 def _dmy(v) -> str:
@@ -101,13 +115,48 @@ async def generate(cn: str = Query(..., min_length=2),
         "mechanic2": r["gl"] or "",
     } for r in reversed(dbr_rows)]
 
-    # Kondisi oil terakhir per component + saran follow-up terbaru.
-    oils = (await db.execute(text(
-        "SELECT DISTINCT ON (unit_id) unit_id, lab_no::text AS lab_no, "
-        "sample_date, unit_time, \"condition\", english_description "
-        "FROM oil_lab_result WHERE UPPER(vesselid)=:c "
-        "ORDER BY unit_id, sample_date DESC NULLS LAST, lab_no DESC"),
-        {"c": unit})).mappings().all()
+    # 10 oil terakhir per component (tabel Technical Data Analyst) + kondisi terbaru.
+    oil_rows = (await db.execute(text(
+        "SELECT * FROM ("
+        " SELECT unit_id, lab_no::text AS lab_no, sample_date, date_taken, "
+        " ROUND(EXTRACT(EPOCH FROM (date_taken - sample_date)) / 86400, 1) AS lead_time, "
+        " oil_weight, unit_time, unit_time_oils, "
+        " visc, fuel, soot, oxi, nitr, water, tbn, si, fe, cu, al, cr, pb, na, "
+        " grade_visc, grade_fuel, grade_soot, grade_oxi, grade_nitr, grade_water, grade_tbn, "
+        " grade_si, grade_fe, grade_cu, grade_al, grade_cr, grade_pb, grade_na, "
+        " \"condition\", english_description, "
+        " ROW_NUMBER() OVER (PARTITION BY unit_id "
+        "   ORDER BY sample_date DESC NULLS LAST, lab_no DESC) AS rn "
+        " FROM oil_lab_result WHERE UPPER(vesselid)=:c"
+        ") t WHERE rn <= :lim ORDER BY unit_id, rn"),
+        {"c": unit, "lim": MAX_OIL})).mappings().all()
+
+    tables: dict[str, dict] = {}
+    latest = []
+    for r in oil_rows:
+        key = r["unit_id"] or "-"
+        t = tables.get(key)
+        if t is None:
+            t = {"unit": key, "condition": r["condition"] or "", "rows": []}
+            tables[key] = t
+        if r["rn"] == 1:
+            latest.append(r)
+        row = {
+            "labNo": r["lab_no"] or "",
+            "sample": _dmy(r["sample_date"]),
+            "taken": _dmy(r["date_taken"]),
+            "leadTime": _num(r["lead_time"]),
+            "oil": r["oil_weight"] or "",
+            "hm": _num(r["unit_time"]),
+            "hmOil": _num(r["unit_time_oils"]),
+            "grades": {k: r[f"grade_{k}"] for k in OIL_PARAMS},
+            "condition": r["condition"] or "",
+        }
+        for k in OIL_PARAMS:
+            row[k] = _num(r[k])
+        t["rows"].append(row)
+    oil_tables = list(tables.values())
+    oils = latest
 
     labs = [r["lab_no"] for r in oils if r["lab_no"]]
     sugg: dict[str, str] = {}
@@ -194,6 +243,7 @@ async def generate(cn: str = Query(..., min_length=2),
         },
         "labels": {"unitCode": "PAP"},
         "technicalDataAnalyst": {"image": "", "text": "\n".join(lines)},
+        "oilTables": oil_tables,
         "dailyBreakdown": daily,
         "followUpRows": follow_rows,
         "signOff": {"actionDate": "", "hmUnit": "", "mechanic": "", "signatureUrl": ""},

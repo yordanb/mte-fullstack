@@ -146,6 +146,37 @@ body{
   font:400 6.4pt/1.45 var(--f-tahoma); white-space:pre-wrap;
 }
 
+/* ---------- 10 oil terakhir per component (tabel ringkas) ---------- */
+.oil-tables{
+  position:absolute; left:2.5pt; right:2.5pt; top:2pt; bottom:2pt;
+  overflow:hidden; font-family:var(--f-arial); --oil-fs:4.6pt;
+}
+.oil-block{ margin:0 0 2.4pt; }
+.oil-title{
+  display:flex; justify-content:space-between; align-items:baseline;
+  padding:0 1pt 0.6pt;
+  font:700 calc(var(--oil-fs) + 1.5pt)/1.2 var(--f-arial);
+  text-transform:uppercase;
+}
+.oil-title .badge{ font-weight:700; letter-spacing:.2pt; }
+.oil-title .badge.bad{ color:#b42318; }
+.oil-title .badge.ok{ color:#15803d; }
+.oil-title .sub{ font-weight:400; font-size:calc(var(--oil-fs) + 0.2pt); color:#555; }
+.oil{
+  width:100%; border-collapse:collapse; table-layout:fixed;
+  font-size:var(--oil-fs); line-height:1.1;
+}
+.oil th, .oil td{
+  border:0.35pt solid #9a9a9a; padding:0.15pt 0.35pt;
+  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:clip;
+}
+.oil th{ font-weight:700; background:#d9d9d9; height:calc(var(--oil-fs) + 2pt); }
+.oil td{ height:calc(var(--oil-fs) + 1.1pt); }
+.oil td.bad{ background:#ffd9d9; font-weight:700; }
+.oil td.lab{ text-align:left; padding-left:1pt; }
+.oil td.cond.bad{ color:#b42318; font-weight:700; }
+.oil td.cond.ok{ color:#15803d; font-weight:700; }
+
 /* --------------------------- daily breakdown --------------------------- */
 .breakdown{ left:0; top:530.6pt; width:559.2pt; height:78pt; overflow:hidden; }
 .daily{ margin-left:48.9pt; margin-top:4.8pt; width:456pt; border-collapse:collapse; table-layout:fixed;

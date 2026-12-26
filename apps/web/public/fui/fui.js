@@ -145,8 +145,100 @@
   }
 
   /* ----------------------- technical data analyst ----------------------- */
-  function renderAnalyst(atd) {
-    var img = qs('#f-analyst-img'), txt = qs('#f-analyst-txt');
+  var OIL_COLS = [
+    { key: 'labNo', label: 'Lab No', w: '46pt', cls: 'lab' },
+    { key: 'sample', label: 'Sample', w: '36pt' },
+    { key: 'oil', label: 'Oil Type', w: '42pt' },
+    { key: 'hm', label: 'HM', w: '24pt' },
+    { key: 'hmOil', label: 'HM Oil', w: '22pt' },
+    { key: 'visc', label: 'VISC', w: '24.2pt', grade: 'visc' },
+    { key: 'fuel', label: 'FUEL', w: '24.2pt', grade: 'fuel' },
+    { key: 'soot', label: 'SOOT', w: '24.2pt', grade: 'soot' },
+    { key: 'oxi', label: 'OXI', w: '24.2pt', grade: 'oxi' },
+    { key: 'nitr', label: 'NITR', w: '24.2pt', grade: 'nitr' },
+    { key: 'water', label: 'WTR', w: '24.2pt', grade: 'water' },
+    { key: 'tbn', label: 'TBN', w: '24.2pt', grade: 'tbn' },
+    { key: 'si', label: 'Si', w: '24.2pt', grade: 'si' },
+    { key: 'fe', label: 'Fe', w: '24.2pt', grade: 'fe' },
+    { key: 'cu', label: 'Cu', w: '24.2pt', grade: 'cu' },
+    { key: 'al', label: 'Al', w: '24.2pt', grade: 'al' },
+    { key: 'cr', label: 'Cr', w: '24.2pt', grade: 'cr' },
+    { key: 'pb', label: 'Pb', w: '24.2pt', grade: 'pb' },
+    { key: 'na', label: 'Na', w: '24.2pt', grade: 'na' },
+    { key: 'condition', label: 'Cond', w: '44pt' },
+  ];
+
+  /* Tabel "10 oil terakhir per component" (mirip submenu FUI). */
+  function renderOilTables(tables) {
+    var box = qs('#f-analyst-oil');
+    if (!box) return;
+    box.innerHTML = tables.map(function (t) {
+      var rows = Array.isArray(t.rows) ? t.rows : [];
+      if (!rows.length) return '';
+      var cols = '<colgroup>' + OIL_COLS.map(function (c) {
+        return '<col style="width:' + c.w + '">';
+      }).join('') + '</colgroup>';
+      var head = OIL_COLS.map(function (c) {
+        return '<th>' + esc(c.label) + '</th>';
+      }).join('');
+      var body = rows.map(function (r) {
+        return '<tr>' + OIL_COLS.map(function (c) {
+          if (c.key === 'condition') {
+            var cond = String(r.condition || '');
+            var ccls = cond && cond.toUpperCase() !== 'NORMAL' ? 'cond bad' : 'cond ok';
+            return '<td class="' + ccls + '">' + esc(cond) + '</td>';
+          }
+          var cls = c.cls || '';
+          if (c.grade) {
+            var g = r.grades ? r.grades[c.grade] : null;
+            if (g != null && g !== '' && g !== 'N') cls += ' bad';
+          }
+          return '<td class="' + cls + '">' + esc(r[c.key]) + '</td>';
+        }).join('') + '</tr>';
+      }).join('');
+      var cond = String(t.condition || rows[0].condition || '');
+      var bad = cond && cond.toUpperCase() !== 'NORMAL';
+      return '<div class="oil-block">' +
+        '<div class="oil-title">' +
+          '<span>' + esc(t.unit) + '</span>' +
+          '<span class="sub">' + rows.length + ' sample terakhir' +
+            (cond ? ' &middot; <span class="badge ' + (bad ? 'bad' : 'ok') + '">' +
+              esc(cond) + '</span>' : '') +
+          '</span>' +
+        '</div>' +
+        '<table class="oil">' + cols +
+          '<thead><tr>' + head + '</tr></thead>' +
+          '<tbody>' + body + '</tbody>' +
+        '</table>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* Kecilkan font tabel oil sampai semua component muat di area analyst. */
+  function fitOil() {
+    var box = qs('#f-analyst-oil');
+    if (!box) return;
+    var size = 4.6, min = 2.2, guard = 0;
+    box.style.setProperty('--oil-fs', size + 'pt');
+    while (box.scrollHeight > box.clientHeight + 0.6 && size > min && guard < 40) {
+      size -= 0.1; guard++;
+      box.style.setProperty('--oil-fs', size + 'pt');
+    }
+  }
+
+  function renderAnalyst(atd, tables) {
+    var img = qs('#f-analyst-img'), txt = qs('#f-analyst-txt'), oil = qs('#f-analyst-oil');
+    var hasTables = Array.isArray(tables) && tables.some(function (t) {
+      return t && Array.isArray(t.rows) && t.rows.length > 0;
+    });
+    if (oil && !hasTables) oil.innerHTML = '';
+    if (hasTables) {
+      if (img) img.hidden = true;
+      if (txt) txt.hidden = true;
+      renderOilTables(tables);
+      fitOil();
+      return;
+    }
     if (!img || !txt) return;
     var hasText = atd && atd.text && String(atd.text).trim() !== '';
     if (hasText) {
@@ -224,7 +316,7 @@
     if (logo && merged.company.logo) logo.src = merged.company.logo;
 
     bindScalars(merged);
-    renderAnalyst(merged.technicalDataAnalyst);
+    renderAnalyst(merged.technicalDataAnalyst, data.oilTables);
     renderDaily(data.dailyBreakdown || SAMPLE.dailyBreakdown);
     renderFollowUp(merged);
     bindScalars(merged);          // isi ulang span sign-off yang baru dibuat
@@ -296,7 +388,8 @@
     }
   }
 
-  global.fui = { render: render, load: load, print: print, sample: SAMPLE, fitDaily: fitDaily };
+  global.fui = { render: render, load: load, print: print, sample: SAMPLE,
+                 fitDaily: fitDaily, fitOil: fitOil };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

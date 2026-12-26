@@ -77,6 +77,7 @@ export default function FuiGeneratePage() {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [ready, setReady] = useState(false)
+  const [showOil, setShowOil] = useState(true)
   const [scale, setScale] = useState(1)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -105,11 +106,15 @@ export default function FuiGeneratePage() {
   }, [])
 
   // Kirim payload ke template setiap kali form berubah.
+  const templateData = useMemo<FuiPayload>(() => ({
+    ...data, oilTables: showOil ? (data.oilTables ?? []) : [],
+  }), [data, showOil])
+
   useEffect(() => {
     const w = frameRef.current?.contentWindow as FuiWin | null
     if (!ready || !w?.fui) return
-    try { w.fui.render(data) } catch { /* template belum siap */ }
-  }, [data, ready])
+    try { w.fui.render(templateData) } catch { /* template belum siap */ }
+  }, [templateData, ready])
 
   const patch = (fn: (d: FuiPayload) => void) => {
     setData((prev) => { const next = clone(prev); fn(next); return next })
@@ -175,6 +180,14 @@ export default function FuiGeneratePage() {
     return `${d.length} baris daily breakdown · ${data.followUpRows.filter((r) =>
       r.cause.trim() || r.alternativeAction.trim()).length} baris follow-up`
   }, [data])
+
+  const oilStats = useMemo(() => {
+    const tables = data.oilTables ?? []
+    return {
+      comps: tables.length,
+      rows: tables.reduce((n, t) => n + t.rows.length, 0),
+    }
+  }, [data.oilTables])
 
   return (
     <div className="flex flex-col gap-4">
@@ -267,15 +280,38 @@ export default function FuiGeneratePage() {
           </section>
 
           <section className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-            <p className="mb-2 font-semibold">Technical Data Analyst</p>
-            <textarea className={`${inp} min-h-32 font-mono`} value={data.technicalDataAnalyst.text}
-              onChange={(e) => setField('technicalDataAnalyst.text', e.target.value)}
-              placeholder="Isi narasi analisis. Kosongkan bila ingin memakai gambar." />
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="font-semibold">Technical Data Analyst</p>
+              <span className="text-theme-xs text-gray-400">
+                {oilStats.comps} component · {oilStats.rows} sample
+              </span>
+            </div>
+            <label className="flex items-start gap-2 text-theme-sm">
+              <input type="checkbox" className="mt-0.5" checked={showOil}
+                onChange={(e) => setShowOil(e.target.checked)} />
+              <span>
+                Tampilkan <b>10 oil terakhir per component</b> (tabel seperti submenu FUI)
+                <span className="mt-0.5 block text-theme-xs text-gray-400">
+                  Diambil dari data oil lab unit ini; font mengecil otomatis bila component banyak.
+                </span>
+              </span>
+            </label>
+            <label className="mt-3 block text-theme-xs text-gray-500">
+              Catatan analyst (dipakai bila tabel oil dimatikan)
+              <textarea className={`${inp} mt-1 min-h-24 font-mono`} value={data.technicalDataAnalyst.text}
+                onChange={(e) => setField('technicalDataAnalyst.text', e.target.value)}
+                placeholder="Narasi analisis / rekomendasi." />
+            </label>
             <label className="mt-2 block text-theme-xs text-gray-500">Gambar (URL, opsional)
               <input className={inp} value={data.technicalDataAnalyst.image}
                 onChange={(e) => setField('technicalDataAnalyst.image', e.target.value)}
                 placeholder="/fui/technical-data-analyst.png" />
             </label>
+            {showOil && oilStats.comps === 0 && (
+              <p className="mt-2 text-theme-xs text-yellow-700">
+                Belum ada data oil — muat code number dulu agar tabel terisi.
+              </p>
+            )}
           </section>
 
           <section className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
