@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow-Up Instruction (FUI) — A4</title>
+<link rel="stylesheet" href="fui.css">
+</head>
+<body>
+
+<div class="toolbar no-print">
+  <b>FUI · A4 Portrait</b>
+  <span class="sp"></span>
+  <input id="api-url" type="text" placeholder="https://api.contoh.com/fui/059 (kosong = data contoh)">
+  <button id="btn-load" type="button">Load API</button>
+  <button id="btn-print" type="button">Export PDF / Print</button>
+  <span class="status" id="status">data contoh</span>
+</div>
+
+<!-- ======================== SHEET A4 ======================== -->
+<div class="sheet" id="sheet">
+  <svg class="frameline" viewBox="0 0 595.28 841.89" preserveAspectRatio="none" aria-hidden="true">
+    <rect x="16.8" y="13.8" width="1.2" height="724.8"/>
+    <rect x="577.2" y="13.8" width="1.2" height="724.8"/>
+    <rect x="18" y="13.8" width="560.4" height="1.2"/>
+    <rect x="18" y="737.4" width="560.4" height="1.2"/>
+  </svg>
+  <div class="frame">
+
+    <!-- ---------- HEADER ---------- -->
+    <div class="abs head">
+      <div class="div1"></div>
+      <div class="div2"></div>
+      <div class="unitrule"></div>
+      <img class="logo" id="f-logo" src="logo-pap.png" alt="PAP">
+      <div class="org">
+        <div class="name" data-bind="company.name">PT PAMAPERSADA NUSANTARA</div>
+        <div class="tag"  data-bind="company.tagline">MINING AND EARTHMOVING CONTRACTOR</div>
+      </div>
+      <div class="unit clip" data-bind="machine.code">WP943</div>
+      <div class="title" data-bind="document.title">Follow-Up Instruction</div>
+    </div>
+
+    <!-- ---------- INFO GRID ---------- -->
+    <table class="abs info">
+      <colgroup>
+        <col style="width:50.8pt"><col style="width:122.2pt">
+        <col style="width:126.4pt"><col style="width:97.8pt">
+        <col style="width:76.9pt"><col style="width:85.1pt">
+      </colgroup>
+      <tbody>
+        <tr class="r">
+          <td class="l h">Report No</td>
+          <td class="c v" data-bind="report.no">059/FUI/MF420EX/KIDE/V/2026</td>
+          <td class="l h">Machine Model</td>
+          <td class="c v" data-bind="machine.model">MF420EX</td>
+          <td class="l h">Lifetime of Engine</td>
+          <td class="c"    data-bind="machine.lifetimeOfEngine">21750</td>
+        </tr>
+        <tr class="r">
+          <td class="l h">Report Date</td>
+          <td class="c v" data-bind="report.date">20 Mei 26</td>
+          <td class="l h">Machine Serial No.</td>
+          <td class="c v serial" data-bind="machine.serialNo">MF-420EXHV-603-02.20</td>
+          <td class="c" colspan="2" data-bind="machine.blank1"></td>
+        </tr>
+        <tr class="r">
+          <td class="l h">Site</td>
+          <td class="c v" data-bind="report.site">KIDE</td>
+          <td class="l h">Machine Code</td>
+          <td class="c v" data-bind="machine.codeDup">WP943</td>
+          <td class="c" colspan="2" data-bind="machine.blank2"></td>
+        </tr>
+        <tr class="r">
+          <td class="l h">Page</td>
+          <td class="c v" data-bind="report.page">1 OF 1</td>
+          <td class="l h">Machine SMR</td>
+          <td class="c v" data-bind="machine.smr">21750</td>
+          <td class="c" colspan="2" data-bind="machine.blank3"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- ---------- BARS ---------- -->
+    <div class="abs bar-analyst" data-bind="sections.technicalDataAnalyst">Technical Data Analyst</div>
+    <div class="abs bar-pap" data-bind="labels.unitCode">PAP</div>
+    <div class="abs bar-daily" data-bind="sections.dailyBreakdown">DAILY BREAKDOWN</div>
+
+    <!-- ---------- TECHNICAL DATA ANALYST BODY ---------- -->
+    <div class="abs analyst" id="f-analyst">
+      <img id="f-analyst-img" alt="" hidden>
+      <div class="txt" id="f-analyst-txt" hidden></div>
+    </div>
+
+    <!-- ---------- DAILY BREAKDOWN TABLE ---------- -->
+    <div class="abs breakdown" id="f-breakdown-wrap">
+      <table class="daily" id="f-daily">
+        <colgroup>
+          <col style="width:26.28pt"><col style="width:18.9pt"><col style="width:24.1pt">
+          <col style="width:103.9pt"><col style="width:23.6pt"><col style="width:31.8pt">
+          <col style="width:27.7pt"><col style="width:30.1pt"><col style="width:23.9pt">
+          <col style="width:93.5pt"><col style="width:28.7pt"><col style="width:23.5pt">
+        </colgroup>
+        <thead>
+          <tr>
+            <th><span>DATE</span></th><th><span>C/N</span></th><th><span>SECTION</span></th>
+            <th><span>Trouble Description</span></th>
+            <th><span>HM Start</span></th><th><span>LOC</span></th><th><span>Start Time</span></th>
+            <th><span>Finish Time</span></th><th><span>Total</span></th><th><span>ACTION</span></th>
+            <th colspan="2"><span>MECHANIC</span></th>
+          </tr>
+        </thead>
+        <tbody id="f-daily-body"></tbody>
+      </table>
+    </div>
+
+    <!-- ---------- ACTION BARS ---------- -->
+    <div class="abs bar-actions">
+      <div class="h1" data-bind="sections.alternativeActionFromCause">Alternative Action from Cause</div>
+      <div class="div"></div>
+      <div class="h2" data-bind="sections.actionTakenByMechanics">Action Taken by Mechanics</div>
+    </div>
+
+    <!-- ---------- FOLLOW-UP ROWS ---------- -->
+    <table class="abs followup">
+      <colgroup>
+        <col style="width:172.9pt"><col style="width:224.3pt"><col style="width:162pt">
+      </colgroup>
+      <tbody id="f-followup"></tbody>
+    </table>
+
+  </div>
+</div>
+
+<script src="fui.js"></script>
+</body>
+</html>

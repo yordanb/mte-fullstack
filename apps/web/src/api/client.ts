@@ -534,6 +534,44 @@ export async function fetchSuggestReport(params: Record<string, string | number 
   return r.data as { total: number; page: number; page_size: number; data: SuggestReportRow[] }
 }
 
+/** Kontrak payload template FUI (apps/web/public/fui) — lihat README oc-fui-html. */
+export type FuiDailyRow = {
+  date: string; cn: string; section: string; trouble: string
+  hmStart: string; loc: string; startTime: string; finishTime: string
+  total: string; action: string; mechanic: string; mechanic2: string
+}
+
+export type FuiFollowupRow = {
+  cause: string; alternativeAction: string; actionTaken: string
+}
+
+export type FuiPayload = {
+  company: { name: string; tagline: string; logo: string }
+  document: { title: string; unitCode: string }
+  report: { no: string; date: string; site: string; page: string }
+  machine: {
+    code: string; codeDup: string; model: string; serialNo: string
+    lifetimeOfEngine: string; smr: string
+  }
+  sections: {
+    technicalDataAnalyst: string; dailyBreakdown: string
+    alternativeActionFromCause: string; actionTakenByMechanics: string
+  }
+  labels: { unitCode: string }
+  technicalDataAnalyst: { image: string; text: string }
+  dailyBreakdown: FuiDailyRow[]
+  followUpRows: FuiFollowupRow[]
+  signOff: { actionDate: string; hmUnit: string; mechanic: string; signatureUrl: string }
+  found?: boolean
+  source?: { unit: string; dbr_rows: number; oil_rows: number; suggest_rows: number }
+}
+
+/** Prefill FUI dari DB (equipment + DBR + oil + saran follow-up). */
+export async function fetchFuiGenerate(cn: string): Promise<FuiPayload> {
+  const r = await api.get('/v1/fui/generate', { params: { cn } })
+  return r.data as FuiPayload
+}
+
 /** Boleh tulis (inputer/admin). Viewer read-only. */
 export function canWrite(): boolean {
   return localStorage.getItem('mte_role') !== 'viewer'

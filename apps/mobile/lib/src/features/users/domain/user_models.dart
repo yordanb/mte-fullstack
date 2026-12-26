@@ -25,12 +25,12 @@ const permMatrixRoles = [
   'group leader', 'section head', 'adm te', 'adm lce',
 ];
 
-/// 43 menu izin backend (users.py MENUS; urutan penting = urutan tampil web).
-/// Disinkronkan dengan constraint role_permissions_menu_check (V78) —
-/// termasuk mom2, hourmeter, dan 8 modul proker baru.
+/// 44 menu izin backend (users.py MENUS; urutan penting = urutan tampil web).
+/// Disinkronkan dengan constraint role_permissions_menu_check (V84) —
+/// termasuk mom2, hourmeter, glandpacking, fuigenerate, dan modul proker.
 const permMenus = [
   'dashboard', 'dbr', 'performance', 'activity', 'timeline', 'equipment',
-  'fui', 'sugfui', 'fureport', 'project', 'bomak', 'staging', 'mom', 'mom2',
+  'fui', 'fuigenerate', 'sugfui', 'fureport', 'project', 'bomak', 'staging', 'mom', 'mom2',
   'riwayat', 'import', 'ppm', 'measurement', 'yazu_lighting',
   'yazudc_lighting', 'yazupumping', 'yazupumpingdc', 'ewacs', 'tarsupport',
   'ss', 'ssab', 'proker', 'prokerbooster', 'prokerinjector', 'manpower',
@@ -65,6 +65,7 @@ String menuLabel(String menu) => switch (menu) {
       'prokerfsprimer' => 'prokerfsprimer — Fire Suppression Primer',
       'prokerponton' => 'prokerponton — General Repair Ponton',
       'prokersummary' => 'prokersummary — Summary Program Kerja',
+      'fuigenerate' => 'fuigenerate — FUI Generate',
       _ => menu,
     };
 

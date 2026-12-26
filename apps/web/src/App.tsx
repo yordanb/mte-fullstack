@@ -36,6 +36,7 @@ import ProkerFireSupBoosterPage from './pages/ProkerFireSupBooster'
 import ProkerFireSupPrimerPage from './pages/ProkerFireSupPrimer'
 import ProkerPontonPage from './pages/ProkerPonton'
 import GlandPackingPage from './pages/GlandPacking'
+import FuiGeneratePage from './pages/FuiGenerate'
 import ProkerSummaryPage from './pages/ProkerSummary'
 import ManpowerPage from './pages/Manpower'
 import ManpowerGroupPage from './pages/ManpowerGroup'
@@ -87,6 +88,7 @@ export default function App() {
       {page === 'fui' && can('fui', 'view') && <FuiPage />}
       {page === 'sugfui' && can('sugfui', 'view') && <SugFuiPage />}
       {page === 'fureport' && can('fureport', 'view') && <SugReportPage />}
+      {page === 'fuigenerate' && can('fuigenerate', 'view') && <FuiGeneratePage />}
       {page === 'project' && can('project', 'view') && <ProjectPage />}
       {page === 'activity' && <ActivityPage />}
       {page === 'bomak' && can('bomak', 'view') && <SafetyPage />}

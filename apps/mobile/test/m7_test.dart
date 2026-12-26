@@ -20,8 +20,8 @@ void main() {
     expect(r.errors.first.row, 2);
   });
 
-  test('perm matrix: 43 menu backend (sinkron users.py MENUS, urutan sama)', () {
-    expect(permMenus.length, 43);
+  test('perm matrix: 44 menu backend (sinkron users.py MENUS, urutan sama)', () {
+    expect(permMenus.length, 44);
     expect(permMenus.first, 'dashboard');
     expect(permMenus.last, 'prokersummary');
     expect(

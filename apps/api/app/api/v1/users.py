@@ -14,7 +14,7 @@ admin_router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
 # Urutan sama dengan constraint role_permissions_menu_check (V78) — urutan ini
 # juga dipakai tampilan matriks izin di web Users.tsx & mobile user_models.dart.
-MENUS = ("dashboard", "dbr", "performance", "activity", "timeline", "equipment", "fui", "sugfui", "fureport",
+MENUS = ("dashboard", "dbr", "performance", "activity", "timeline", "equipment", "fui", "fuigenerate", "sugfui", "fureport",
          "project", "bomak", "staging", "mom", "mom2", "riwayat", "import", "ppm", "measurement",
          "yazu_lighting", "yazudc_lighting", "yazupumping", "yazupumpingdc", "ewacs", "tarsupport", "ss", "ssab",
          "proker", "prokerbooster", "prokerinjector", "manpower", "manpowermanage", "hourmeter", "prokerthermo",
