@@ -555,7 +555,6 @@ export function DbrPage() {
           {codes.map((c) => (<option key={c} value={c}>{c}</option>))}
         </select>
         <button className="rounded-lg bg-brand-500 px-4 py-2 text-white" onClick={() => load(1)}>Tampilkan</button>
-        <span className="text-theme-sm text-gray-500">Total {total.toLocaleString('id-ID')}</span>
         <label className="flex cursor-pointer items-center gap-1 rounded-lg border bg-white px-3 py-2">
           <input type="checkbox" checked={hideContinue} onChange={(e) => setHideContinue(e.target.checked)} />
           Sembunyikan CONTINUE
@@ -582,8 +581,10 @@ export function DbrPage() {
       {msg && <p className="text-theme-sm text-red-600">{msg}</p>}
       {lastUp && (
         <p className="text-theme-sm text-gray-500">
-          Last update: {fmtDT(lastUp.updated_at ?? undefined)}
-          {lastUp.updated_by ? ` oleh ${lastUp.updated_by}` : ''}
+          Total {total.toLocaleString('id-ID')} data
+          {lastUp.updated_at
+            ? ` - Last update: ${fmtDT(lastUp.updated_at)}${lastUp.updated_by ? ` oleh ${lastUp.updated_by}` : ''}`
+            : ''}
         </p>
       )}
       <div className="overflow-x-auto rounded-2xl border bg-white">

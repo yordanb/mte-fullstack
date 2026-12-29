@@ -733,3 +733,15 @@ profil (avatar + ganti password) + dark mode + notifikasi.
   - Verifikasi: `py_compile` ok, web `tsc` + `vite build` lolos,
     `flutter analyze lib` bersih, `flutter test` 140 lolos + 1 gagal yang
     sudah ada sebelumnya di main (`activity_test.dart` catChoices).
+- **DBR Breakdown: Total sejajar Last update (2026-12-29, branch
+  `fix/dbr-total-sejajar-lastupdate`)**: info `Total 207` dipindah dari baris
+  filter ke satu baris dengan `Last update` menjadi format
+  `Total 207 data - Last update: 29/12/2026 06:33 oleh rahman`.
+  - **Web** `Pages.tsx` DbrPage: span Total di baris filter dihapus; blok
+    `lastUp` menampilkan `Total {n} data` + ` - Last update: ... oleh ...`
+    (hanya bagian Last update bila `updated_at` ada).
+  - **Mobile** `dbr_page.dart`: blok `maybeWhen` Last update dihapus; di dalam
+    `recAsync.when(data:)` satu `Text` menggabungkan
+    `Total {n} data` + ` - Last update: ... oleh ...` (join ` - `).
+  - Verifikasi: web `tsc` + `vite build` lolos, `flutter analyze lib` bersih,
+    `flutter test` 140 lolos + 1 gagal pre-existing (`activity_test.dart`).
