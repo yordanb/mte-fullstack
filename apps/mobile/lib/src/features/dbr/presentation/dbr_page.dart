@@ -54,10 +54,11 @@ class _DbrPageState extends ConsumerState<DbrPage> {
     ref.read(dbrFilterProvider.notifier).apply(dateFrom: df, dateTo: dt);
   }
 
-  /// Dropdown Code; nonaktif selama filter Pumping aktif (web ce41a49).
+  /// Dropdown Code; nonaktif selama filter prefix (Pumping/TL) aktif (web ce41a49).
   Widget _codeDropdown(DbrFilter f, List<String> codeList) {
+    final hasPfx = f.prefix.isNotEmpty;
     final dd = DropdownButton<String>(
-      value: f.pumping || f.code.isEmpty
+      value: hasPfx || f.code.isEmpty
           ? ''
           : (codeList.contains(f.code) || f.code == '__EMPTY__' ? f.code : ''),
       hint: const Text('Code: semua'),
@@ -66,13 +67,14 @@ class _DbrPageState extends ConsumerState<DbrPage> {
         const DropdownMenuItem(value: '__EMPTY__', child: Text('Code: (kosong)')),
         for (final c in codeList) DropdownMenuItem(value: c, child: Text(c)),
       ],
-      onChanged: f.pumping
+      onChanged: hasPfx
           ? null
           : (v) => ref.read(dbrFilterProvider.notifier).apply(code: v ?? ''),
     );
-    if (!f.pumping) return dd;
+    if (!hasPfx) return dd;
+    final label = f.prefix == 'WP' ? 'Pumping' : f.prefix == 'TL' ? 'TL' : f.prefix;
     return Tooltip(
-      message: 'Code: semua (nonaktif saat filter Pumping aktif)',
+      message: 'Code: semua (nonaktif saat filter $label aktif)',
       child: dd,
     );
   }
@@ -148,6 +150,15 @@ class _DbrPageState extends ConsumerState<DbrPage> {
                     selected: f.pumping,
                     onSelected: (v) =>
                         ref.read(dbrFilterProvider.notifier).setPumping(v),
+                  ),
+                ),
+                Tooltip(
+                  message: 'Tampilkan hanya unit Lighting (C/N diawali TL) — semua code',
+                  child: FilterChip(
+                    label: const Text('TL'),
+                    selected: f.tl,
+                    onSelected: (v) =>
+                        ref.read(dbrFilterProvider.notifier).setTl(v),
                   ),
                 ),
               ],

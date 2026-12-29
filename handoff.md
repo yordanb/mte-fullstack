@@ -696,3 +696,19 @@ profil (avatar + ganti password) + dark mode + notifikasi.
   `/docker-entrypoint-initdb.d`) —
   `docker exec -i mte-fs-db psql -U mte -d mte < infra/db/V68__manpower_crew_dept_head.sql`
   lalu `docker compose up -d --build api`.
+- **Filter cepat "TL" di DBR Breakdown (2026-12-29, branch
+  `feat/dbr-filter-tl`)**: halaman **DBR Breakdown** (grup menu Monitoring /
+  Dashboard) punya tombol filter khusus **Pumping** (C/N diawali `WP`); ditambah
+  tombol **TL** untuk unit kategori **Lighting** (C/N diawali `TL`). Kedua tombol
+  saling eksklusif (klik tombol aktif = matikan), memakai parameter backend
+  `prefix` 2 huruf (`cn_prefix = UPPER(:pfx)` — sudah ada, tanpa perubahan API).
+  Saat filter aktif, dropdown Code dinonaktifkan/diabaikan (semua code).
+  - **Web** `Pages.tsx` DbrPage: state `pumping` → `pfx: '' | 'WP' | 'TL'`,
+    tombol `Pumping` & `TL`.
+  - **Mobile** `dbr_providers.dart` DbrFilter: field `prefix` (+ getter
+    `pumping`/`tl`, `setPrefix`/`setPumping`/`setTl`), query kirim `prefix`;
+    `dbr_page.dart`: FilterChip `TL` + dropdown Code nonaktif saat prefix aktif.
+    Tes `dbr_test.dart` ditambah kasus TL + eksklusivitas Pumping↔TL.
+  - Verifikasi: web `tsc` + `vite build` lolos, `flutter analyze lib` bersih,
+    `flutter test` 139 lolos + 1 gagal **sudah ada sebelumnya di main**
+    (`activity_test.dart` catChoices — tidak terkait DBR).

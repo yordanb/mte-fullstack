@@ -500,7 +500,8 @@ export function DbrPage() {
   const [page, setPage] = useState(1)
   const [msg, setMsg] = useState('')
   const [hideContinue, setHideContinue] = useState(false)
-  const [pumping, setPumping] = useState(false)
+  // Filter cepat prefix C/N: '' = semua, 'WP' = Pumping, 'TL' = Lighting.
+  const [pfx, setPfx] = useState<'' | 'WP' | 'TL'>('')
   const [lastUp, setLastUp] = useState<{ updated_at?: string | null; updated_by?: string | null } | null>(null)
   const shown = hideContinue ? rows.filter((r) => (r.action ?? '').toUpperCase() !== 'CONTINUE') : rows
   const fmtD = (v?: string | null) => {
@@ -517,24 +518,26 @@ export function DbrPage() {
     const p = (n: number) => String(n).padStart(2, '0')
     return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
   }
-  const load = async (p = 1, pump = pumping, codeV = code) => {
+  const load = async (p = 1, pfxV = pfx, codeV = code) => {
     try {
       setMsg('')
       const r = await fetchDbr({ date_from: df || undefined, date_to: dt || undefined,
         cn: cn.toUpperCase() || undefined,
-        prefix: pump ? 'WP' : undefined,
-        code: pump ? undefined : (codeV || undefined), page: p, page_size: 20 })
+        prefix: pfxV || undefined,
+        code: pfxV ? undefined : (codeV || undefined), page: p, page_size: 20 })
       setRows(r.data); setTotal(r.total); setPage(r.page)
       setLastUp({ updated_at: r.updated_at, updated_by: r.updated_by })
     } catch (e) { setMsg(`gagal: ${errMsg(e)}`) }
   }
-  // Filter cepat "Pumping": C/N diawali WP, semua code (dropdown Code diabaikan).
-  const togglePumping = () => {
-    const nv = !pumping
-    setPumping(nv)
+  // Filter cepat prefix C/N: "Pumping" (WP) / "TL" (Lighting) — semua code
+  // (dropdown Code diabaikan). Saling eksklusif; klik tombol aktif = matikan.
+  const togglePfx = (v: 'WP' | 'TL') => {
+    const nv = pfx === v ? '' : v
+    setPfx(nv)
     if (nv) setCode('')
     load(1, nv, '')
   }
+  const pfxLabel = pfx === 'WP' ? 'Pumping' : pfx === 'TL' ? 'TL' : ''
   useEffect(() => { load(1); fetchDbrCodes().then(setCodes).catch(() => null) }, [])
   const pages = Math.max(1, Math.ceil(total / 20))
   return (
@@ -544,9 +547,9 @@ export function DbrPage() {
         <span>–</span>
         <DatePicker value={dt} min={df} onChange={(v) => setDt(v)} />
         <input className="w-28 rounded-lg border px-3 py-2" value={cn} onChange={(e) => setCn(e.target.value.toUpperCase())} placeholder="C/N cth TL960" />
-        <select className="rounded-lg border px-3 py-2 disabled:opacity-60" value={code} disabled={pumping}
+        <select className="rounded-lg border px-3 py-2 disabled:opacity-60" value={code} disabled={pfx !== ''}
           onChange={(e) => setCode(e.target.value)}
-          title={pumping ? 'Code: semua (nonaktif saat filter Pumping aktif)' : undefined}>
+          title={pfx ? `Code: semua (nonaktif saat filter ${pfxLabel} aktif)` : undefined}>
           <option value="">Code: semua</option>
           <option value="__EMPTY__">Code: (kosong)</option>
           {codes.map((c) => (<option key={c} value={c}>{c}</option>))}
@@ -557,12 +560,19 @@ export function DbrPage() {
           <input type="checkbox" checked={hideContinue} onChange={(e) => setHideContinue(e.target.checked)} />
           Sembunyikan CONTINUE
         </label>
-        <button type="button" onClick={togglePumping}
+        <button type="button" onClick={() => togglePfx('WP')}
           title="Tampilkan hanya unit Pumping (C/N diawali WP) — semua code"
-          className={`rounded-lg border px-3 py-2 text-theme-sm font-medium ${pumping
+          className={`rounded-lg border px-3 py-2 text-theme-sm font-medium ${pfx === 'WP'
             ? 'border-brand-500 bg-brand-500 text-white'
             : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-white/5'}`}>
           Pumping
+        </button>
+        <button type="button" onClick={() => togglePfx('TL')}
+          title="Tampilkan hanya unit Lighting (C/N diawali TL) — semua code"
+          className={`rounded-lg border px-3 py-2 text-theme-sm font-medium ${pfx === 'TL'
+            ? 'border-brand-500 bg-brand-500 text-white'
+            : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-white/5'}`}>
+          TL
         </button>
       </div>
       {msg && <p className="text-theme-sm text-red-600">{msg}</p>}
