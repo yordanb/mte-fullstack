@@ -98,4 +98,43 @@ void main() {
     expect(fake.lastPrefix, 'WP');
     expect(fake.lastCode, isNull);
   });
+
+  test('toggle TL: prefix=TL, code diabaikan; Pumping <-> TL saling eksklusif', () async {
+    final fake = _FakeDbrApi();
+    final container = ProviderContainer(overrides: [dbrApiProvider.overrideWithValue(fake)]);
+    addTearDown(container.dispose);
+    final n = container.read(dbrFilterProvider.notifier);
+    n.apply(code: 'GANTI OLI');
+
+    n.setTl(true);
+    var f = container.read(dbrFilterProvider);
+    expect(f.tl, isTrue);
+    expect(f.pumping, isFalse);
+    expect(f.code, '');
+    expect(f.page, 1);
+    await container.read(dbrRecordsProvider.future);
+    expect(fake.lastPrefix, 'TL');
+    expect(fake.lastCode, isNull);
+
+    // Klik Pumping saat TL aktif -> pindah ke WP (bukan dua-duanya).
+    n.setPumping(true);
+    f = container.read(dbrFilterProvider);
+    expect(f.pumping, isTrue);
+    expect(f.tl, isFalse);
+    await container.read(dbrRecordsProvider.future);
+    expect(fake.lastPrefix, 'WP');
+
+    // Klik TL saat WP aktif -> pindah ke TL.
+    n.setTl(true);
+    f = container.read(dbrFilterProvider);
+    expect(f.tl, isTrue);
+    expect(f.pumping, isFalse);
+
+    // Matikan TL -> kembali tanpa filter prefix.
+    n.setTl(false);
+    f = container.read(dbrFilterProvider);
+    expect(f.prefix, '');
+    await container.read(dbrRecordsProvider.future);
+    expect(fake.lastPrefix, isNull);
+  });
 }

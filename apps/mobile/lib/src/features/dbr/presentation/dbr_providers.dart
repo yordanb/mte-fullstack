@@ -11,8 +11,9 @@ const int dbrPageSize = 20;
 
 /// Filter DBR meniru DbrPage web: default 30 hari terakhir (todayLocal(30)),
 /// CN uppercase, code (+__EMPTY__ = Code kosong). hideContinue = filter
-/// client-side, TIDAK dikirim ke server (Pages.tsx:269). pumping = toggle
-/// "Pumping" web ce41a49: prefix=WP, semua code (dropdown Code diabaikan).
+/// client-side, TIDAK dikirim ke server (Pages.tsx:269). prefix = filter
+/// cepat prefix CN (web ce41a49): 'WP' = Pumping, 'TL' = Lighting (CN diawali
+/// TL), '' = semua code (dropdown Code dipakai).
 class DbrFilter {
   final String dateFrom;
   final String dateTo;
@@ -20,7 +21,7 @@ class DbrFilter {
   final String code;
   final int page;
   final bool hideContinue;
-  final bool pumping;
+  final String prefix;
 
   const DbrFilter({
     required this.dateFrom,
@@ -29,8 +30,14 @@ class DbrFilter {
     this.code = '',
     this.page = 1,
     this.hideContinue = false,
-    this.pumping = false,
+    this.prefix = '',
   });
+
+  /// Toggle "Pumping" aktif (prefix WP) — dipertahankan demi API lama.
+  bool get pumping => prefix == 'WP';
+
+  /// Toggle "TL" aktif (prefix TL = kategori Lighting).
+  bool get tl => prefix == 'TL';
 
   DbrFilter copyWith({
     String? dateFrom,
@@ -39,7 +46,7 @@ class DbrFilter {
     String? code,
     int? page,
     bool? hideContinue,
-    bool? pumping,
+    String? prefix,
   }) =>
       DbrFilter(
         dateFrom: dateFrom ?? this.dateFrom,
@@ -48,7 +55,7 @@ class DbrFilter {
         code: code ?? this.code,
         page: page ?? this.page,
         hideContinue: hideContinue ?? this.hideContinue,
-        pumping: pumping ?? this.pumping,
+        prefix: prefix ?? this.prefix,
       );
 }
 
@@ -77,11 +84,21 @@ class DbrFilterNotifier extends Notifier<DbrFilter> {
 
   /// Toggle "Pumping" (web ce41a49): prefix=WP + semua code. Saat aktif
   /// dropdown Code dikosongkan (dan diabaikan di query).
-  void setPumping(bool v) => state = state.copyWith(
-        pumping: v,
-        code: v ? '' : state.code,
-        page: 1,
-      );
+  void setPumping(bool v) => setPrefix(v ? 'WP' : '');
+
+  /// Toggle "TL" (kategori Lighting, C/N diawali TL): prefix=TL + semua code.
+  void setTl(bool v) => setPrefix(v ? 'TL' : '');
+
+  /// Filter cepat prefix C/N: mengganti prefix lain (saling eksklusif) dan
+  /// mengosongkan dropdown Code. Klik ulang prefix yang sama = matikan.
+  void setPrefix(String v) {
+    final off = state.prefix == v;
+    state = state.copyWith(
+      prefix: off ? '' : v,
+      code: (off || v.isEmpty) ? state.code : '',
+      page: 1,
+    );
+  }
 }
 
 final dbrFilterProvider = NotifierProvider<DbrFilterNotifier, DbrFilter>(DbrFilterNotifier.new);
@@ -94,8 +111,8 @@ final dbrRecordsProvider = FutureProvider<DbrPageResult>((ref) async {
       dateFrom: f.dateFrom.isEmpty ? null : f.dateFrom,
       dateTo: f.dateTo.isEmpty ? null : f.dateTo,
       cn: f.cn.isEmpty ? null : f.cn,
-      code: f.pumping || f.code.isEmpty ? null : f.code,
-      prefix: f.pumping ? 'WP' : null,
+      code: f.prefix.isNotEmpty || f.code.isEmpty ? null : f.code,
+      prefix: f.prefix.isEmpty ? null : f.prefix,
       page: f.page,
       pageSize: dbrPageSize,
     );
