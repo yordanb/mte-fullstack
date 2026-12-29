@@ -177,21 +177,6 @@ class _DbrPageState extends ConsumerState<DbrPage> {
               ],
             ),
           ),
-          // Last update DBR (web 1a408cd/V62): MAX(dbr_records.updated_at)
-          // dari respons records, bukan lagi /imports/latest.
-          recAsync.maybeWhen(
-            data: (res) => res.updatedAt == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: Text(
-                      'Last update: ${fmtDT(res.updatedAt)}'
-                      '${(res.updatedBy?.isNotEmpty ?? false) ? ' oleh ${res.updatedBy}' : ''}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-            orElse: () => const SizedBox.shrink(),
-          ),
           Expanded(
             child: recAsync.when(
               data: (res) {
@@ -201,9 +186,20 @@ class _DbrPageState extends ConsumerState<DbrPage> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Total + Last update sejajar (web): Last update DBR
+                    // (web 1a408cd/V62) = MAX(dbr_records.updated_at) dari
+                    // respons records, bukan lagi /imports/latest.
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('Total ${res.total}'),
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: Text(
+                        [
+                          'Total ${res.total} data',
+                          if (res.updatedAt != null)
+                            'Last update: ${fmtDT(res.updatedAt)}'
+                                '${(res.updatedBy?.isNotEmpty ?? false) ? ' oleh ${res.updatedBy}' : ''}',
+                        ].join(' - '),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
                     Expanded(
                       child: RefreshIndicator(
