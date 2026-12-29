@@ -13,12 +13,14 @@ const int dbrPageSize = 20;
 /// CN uppercase, code (+__EMPTY__ = Code kosong). hideContinue = filter
 /// client-side, TIDAK dikirim ke server (Pages.tsx:269). prefix = filter
 /// cepat prefix CN (web ce41a49): 'WP' = Pumping, 'TL' = Lighting (CN diawali
-/// TL), '' = semua code (dropdown Code dipakai).
+/// TL), '' = tanpa filter prefix. prefix bisa digabung dengan code & trouble
+/// (search kata di deskripsi Trouble, server-side ILIKE).
 class DbrFilter {
   final String dateFrom;
   final String dateTo;
   final String cn;
   final String code;
+  final String trouble;
   final int page;
   final bool hideContinue;
   final String prefix;
@@ -28,6 +30,7 @@ class DbrFilter {
     required this.dateTo,
     this.cn = '',
     this.code = '',
+    this.trouble = '',
     this.page = 1,
     this.hideContinue = false,
     this.prefix = '',
@@ -44,6 +47,7 @@ class DbrFilter {
     String? dateTo,
     String? cn,
     String? code,
+    String? trouble,
     int? page,
     bool? hideContinue,
     String? prefix,
@@ -53,6 +57,7 @@ class DbrFilter {
         dateTo: dateTo ?? this.dateTo,
         cn: cn ?? this.cn,
         code: code ?? this.code,
+        trouble: trouble ?? this.trouble,
         page: page ?? this.page,
         hideContinue: hideContinue ?? this.hideContinue,
         prefix: prefix ?? this.prefix,
@@ -69,12 +74,19 @@ class DbrFilterNotifier extends Notifier<DbrFilter> {
     );
   }
 
-  void apply({String? dateFrom, String? dateTo, String? cn, String? code}) {
+  void apply({
+    String? dateFrom,
+    String? dateTo,
+    String? cn,
+    String? code,
+    String? trouble,
+  }) {
     state = state.copyWith(
       dateFrom: dateFrom,
       dateTo: dateTo,
       cn: cn?.toUpperCase(),
       code: code,
+      trouble: trouble?.trim(),
       page: 1,
     );
   }
@@ -82,20 +94,18 @@ class DbrFilterNotifier extends Notifier<DbrFilter> {
   void setPage(int p) => state = state.copyWith(page: p);
   void setHideContinue(bool v) => state = state.copyWith(hideContinue: v);
 
-  /// Toggle "Pumping" (web ce41a49): prefix=WP + semua code. Saat aktif
-  /// dropdown Code dikosongkan (dan diabaikan di query).
+  /// Toggle "Pumping" (web ce41a49): prefix=WP. Bisa digabung Code & Search.
   void setPumping(bool v) => setPrefix(v ? 'WP' : '');
 
-  /// Toggle "TL" (kategori Lighting, C/N diawali TL): prefix=TL + semua code.
+  /// Toggle "TL" (kategori Lighting, C/N diawali TL): prefix=TL.
   void setTl(bool v) => setPrefix(v ? 'TL' : '');
 
-  /// Filter cepat prefix C/N: mengganti prefix lain (saling eksklusif) dan
-  /// mengosongkan dropdown Code. Klik ulang prefix yang sama = matikan.
+  /// Filter cepat prefix C/N: mengganti prefix lain (saling eksklusif).
+  /// Klik ulang prefix yang sama = matikan. Code & Search tidak diubah.
   void setPrefix(String v) {
     final off = state.prefix == v;
     state = state.copyWith(
       prefix: off ? '' : v,
-      code: (off || v.isEmpty) ? state.code : '',
       page: 1,
     );
   }
@@ -111,8 +121,9 @@ final dbrRecordsProvider = FutureProvider<DbrPageResult>((ref) async {
       dateFrom: f.dateFrom.isEmpty ? null : f.dateFrom,
       dateTo: f.dateTo.isEmpty ? null : f.dateTo,
       cn: f.cn.isEmpty ? null : f.cn,
-      code: f.prefix.isNotEmpty || f.code.isEmpty ? null : f.code,
+      code: f.code.isEmpty ? null : f.code,
       prefix: f.prefix.isEmpty ? null : f.prefix,
+      trouble: f.trouble.isEmpty ? null : f.trouble,
       page: f.page,
       pageSize: dbrPageSize,
     );

@@ -494,6 +494,7 @@ export function DbrPage() {
   const [dt, setDt] = useState(d1)
   const [cn, setCn] = useState('')
   const [code, setCode] = useState('')
+  const [q, setQ] = useState('')
   const [codes, setCodes] = useState<string[]>([])
   const [rows, setRows] = useState<DbrRow[]>([])
   const [total, setTotal] = useState(0)
@@ -518,26 +519,26 @@ export function DbrPage() {
     const p = (n: number) => String(n).padStart(2, '0')
     return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
   }
-  const load = async (p = 1, pfxV = pfx, codeV = code) => {
+  const load = async (p = 1, pfxV = pfx, codeV = code, qV = q) => {
     try {
       setMsg('')
       const r = await fetchDbr({ date_from: df || undefined, date_to: dt || undefined,
         cn: cn.toUpperCase() || undefined,
         prefix: pfxV || undefined,
-        code: pfxV ? undefined : (codeV || undefined), page: p, page_size: 20 })
+        code: codeV || undefined,
+        trouble: qV.trim() || undefined,
+        page: p, page_size: 20 })
       setRows(r.data); setTotal(r.total); setPage(r.page)
       setLastUp({ updated_at: r.updated_at, updated_by: r.updated_by })
     } catch (e) { setMsg(`gagal: ${errMsg(e)}`) }
   }
-  // Filter cepat prefix C/N: "Pumping" (WP) / "TL" (Lighting) — semua code
-  // (dropdown Code diabaikan). Saling eksklusif; klik tombol aktif = matikan.
+  // Filter cepat prefix C/N: "Pumping" (WP) / "TL" (Lighting), saling
+  // eksklusif; klik tombol aktif = matikan. Bisa digabung Code & Search.
   const togglePfx = (v: 'WP' | 'TL') => {
     const nv = pfx === v ? '' : v
     setPfx(nv)
-    if (nv) setCode('')
-    load(1, nv, '')
+    load(1, nv, code, q)
   }
-  const pfxLabel = pfx === 'WP' ? 'Pumping' : pfx === 'TL' ? 'TL' : ''
   useEffect(() => { load(1); fetchDbrCodes().then(setCodes).catch(() => null) }, [])
   const pages = Math.max(1, Math.ceil(total / 20))
   return (
@@ -547,9 +548,8 @@ export function DbrPage() {
         <span>–</span>
         <DatePicker value={dt} min={df} onChange={(v) => setDt(v)} />
         <input className="w-28 rounded-lg border px-3 py-2" value={cn} onChange={(e) => setCn(e.target.value.toUpperCase())} placeholder="C/N cth TL960" />
-        <select className="rounded-lg border px-3 py-2 disabled:opacity-60" value={code} disabled={pfx !== ''}
-          onChange={(e) => setCode(e.target.value)}
-          title={pfx ? `Code: semua (nonaktif saat filter ${pfxLabel} aktif)` : undefined}>
+        <select className="rounded-lg border px-3 py-2" value={code}
+          onChange={(e) => { setCode(e.target.value); load(1, pfx, e.target.value, q) }}>
           <option value="">Code: semua</option>
           <option value="__EMPTY__">Code: (kosong)</option>
           {codes.map((c) => (<option key={c} value={c}>{c}</option>))}
@@ -561,19 +561,23 @@ export function DbrPage() {
           Sembunyikan CONTINUE
         </label>
         <button type="button" onClick={() => togglePfx('WP')}
-          title="Tampilkan hanya unit Pumping (C/N diawali WP) — semua code"
+          title="Tampilkan hanya unit Pumping (C/N diawali WP)"
           className={`rounded-lg border px-3 py-2 text-theme-sm font-medium ${pfx === 'WP'
             ? 'border-brand-500 bg-brand-500 text-white'
             : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-white/5'}`}>
           Pumping
         </button>
         <button type="button" onClick={() => togglePfx('TL')}
-          title="Tampilkan hanya unit Lighting (C/N diawali TL) — semua code"
+          title="Tampilkan hanya unit Lighting (C/N diawali TL)"
           className={`rounded-lg border px-3 py-2 text-theme-sm font-medium ${pfx === 'TL'
             ? 'border-brand-500 bg-brand-500 text-white'
             : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-white/5'}`}>
           TL
         </button>
+        <input className="ml-auto w-48 rounded-lg border px-3 py-2" value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') load(1, pfx, code, e.currentTarget.value) }}
+          placeholder="Search Trouble..." title="Cari kata di deskripsi Trouble" />
       </div>
       {msg && <p className="text-theme-sm text-red-600">{msg}</p>}
       {lastUp && (

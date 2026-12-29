@@ -11,6 +11,7 @@ class _FakeDbrApi extends DbrApi {
   _FakeDbrApi() : super(Dio());
   String? lastCode;
   String? lastPrefix;
+  String? lastTrouble;
 
   @override
   Future<DbrPageResult> records({
@@ -19,12 +20,14 @@ class _FakeDbrApi extends DbrApi {
     String? cn,
     String? code,
     String? prefix,
+    String? trouble,
     bool excludeContinue = false,
     int page = 1,
     int pageSize = 20,
   }) async {
     lastCode = code;
     lastPrefix = prefix;
+    lastTrouble = trouble;
     return const DbrPageResult(total: 0, page: 1);
   }
 
@@ -58,7 +61,7 @@ void main() {
     expect(shown.map((e) => e.id), [2, 3]);
   });
 
-  test('toggle Pumping: code dikosongkan + page reset (web ce41a49)', () {
+  test('toggle Pumping: code tidak dikosongkan + page reset', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final n = container.read(dbrFilterProvider.notifier);
@@ -72,17 +75,17 @@ void main() {
     n.setPumping(true);
     f = container.read(dbrFilterProvider);
     expect(f.pumping, isTrue);
-    expect(f.code, '');
+    expect(f.code, 'GANTI OLI'); // code tetap (bisa digabung)
     expect(f.page, 1);
     expect(f.cn, 'WP'); // CN tidak direset
 
     n.setPumping(false);
     f = container.read(dbrFilterProvider);
     expect(f.pumping, isFalse);
-    expect(f.code, '');
+    expect(f.code, 'GANTI OLI');
   });
 
-  test('query pumping: prefix=WP & code diabaikan (web ce41a49)', () async {
+  test('query pumping: prefix=WP digabung code', () async {
     final fake = _FakeDbrApi();
     final container = ProviderContainer(overrides: [dbrApiProvider.overrideWithValue(fake)]);
     addTearDown(container.dispose);
@@ -96,10 +99,10 @@ void main() {
     n.setPumping(true);
     await container.read(dbrRecordsProvider.future);
     expect(fake.lastPrefix, 'WP');
-    expect(fake.lastCode, isNull);
+    expect(fake.lastCode, 'GANTI OLI');
   });
 
-  test('toggle TL: prefix=TL, code diabaikan; Pumping <-> TL saling eksklusif', () async {
+  test('toggle TL: prefix=TL, code tetap; Pumping <-> TL saling eksklusif', () async {
     final fake = _FakeDbrApi();
     final container = ProviderContainer(overrides: [dbrApiProvider.overrideWithValue(fake)]);
     addTearDown(container.dispose);
@@ -110,11 +113,11 @@ void main() {
     var f = container.read(dbrFilterProvider);
     expect(f.tl, isTrue);
     expect(f.pumping, isFalse);
-    expect(f.code, '');
+    expect(f.code, 'GANTI OLI');
     expect(f.page, 1);
     await container.read(dbrRecordsProvider.future);
     expect(fake.lastPrefix, 'TL');
-    expect(fake.lastCode, isNull);
+    expect(fake.lastCode, 'GANTI OLI');
 
     // Klik Pumping saat TL aktif -> pindah ke WP (bukan dua-duanya).
     n.setPumping(true);
@@ -123,6 +126,7 @@ void main() {
     expect(f.tl, isFalse);
     await container.read(dbrRecordsProvider.future);
     expect(fake.lastPrefix, 'WP');
+    expect(fake.lastCode, 'GANTI OLI');
 
     // Klik TL saat WP aktif -> pindah ke TL.
     n.setTl(true);
@@ -130,11 +134,40 @@ void main() {
     expect(f.tl, isTrue);
     expect(f.pumping, isFalse);
 
-    // Matikan TL -> kembali tanpa filter prefix.
+    // Matikan TL -> kembali tanpa filter prefix, code tetap.
     n.setTl(false);
     f = container.read(dbrFilterProvider);
     expect(f.prefix, '');
     await container.read(dbrRecordsProvider.future);
     expect(fake.lastPrefix, isNull);
+    expect(fake.lastCode, 'GANTI OLI');
+  });
+
+  test('search Trouble: query trouble di-trim, digabung prefix+code, page reset', () async {
+    final fake = _FakeDbrApi();
+    final container = ProviderContainer(overrides: [dbrApiProvider.overrideWithValue(fake)]);
+    addTearDown(container.dispose);
+    final n = container.read(dbrFilterProvider.notifier);
+
+    n.apply(code: 'USM', trouble: '  bocor  ');
+    var f = container.read(dbrFilterProvider);
+    expect(f.trouble, 'bocor');
+    expect(f.page, 1);
+
+    n.setPage(3);
+    n.setTl(true);
+    f = container.read(dbrFilterProvider);
+    expect(f.page, 1);
+    await container.read(dbrRecordsProvider.future);
+    expect(fake.lastPrefix, 'TL');
+    expect(fake.lastCode, 'USM');
+    expect(fake.lastTrouble, 'bocor');
+
+    // Search dikosongkan -> trouble null di query, filter lain tetap.
+    n.apply(trouble: '');
+    await container.read(dbrRecordsProvider.future);
+    expect(fake.lastTrouble, isNull);
+    expect(fake.lastPrefix, 'TL');
+    expect(fake.lastCode, 'USM');
   });
 }

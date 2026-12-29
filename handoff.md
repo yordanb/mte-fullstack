@@ -712,3 +712,24 @@ profil (avatar + ganti password) + dark mode + notifikasi.
   - Verifikasi: web `tsc` + `vite build` lolos, `flutter analyze lib` bersih,
     `flutter test` 139 lolos + 1 gagal **sudah ada sebelumnya di main**
     (`activity_test.dart` catChoices — tidak terkait DBR).
+- **DBR Breakdown: Code aktif saat WP/TL + Search Trouble (2026-12-29, branch
+  `feat/dbr-code-search-trouble`)**: dropdown **Code** kini tetap aktif dan
+  digabung (AND) dengan filter prefix **Pumping** (`WP`) / **TL** (sebelumnya
+  dinonaktifkan & diabaikan saat prefix aktif). Ditambah kotak **Search
+  Trouble** di sisi kanan baris filter: memfilter baris yang deskripsi
+  `trouble`-nya mengandung kata yang diketik (case-insensitive).
+  - **Backend** `dbr.py` `/records`: parameter baru `trouble` →
+    `trouble ILIKE :tr` (`%kata%`, di-trim); prefix + code + trouble saling
+    AND — sudah didukung tanpa perubahan skema.
+  - **Web** `Pages.tsx` DbrPage: state `q` (search), input "Search Trouble..."
+    di kanan (`ml-auto`, Enter untuk cari), dropdown Code tidak lagi disabled
+    (pilih code langsung reload), `load` kirim `code` + `trouble`.
+  - **Mobile** `dbr_api.dart` + `dbr_providers.dart`: field `trouble` di
+    DbrFilter (+ `apply(trouble:)` trim, query `trouble`), `setPrefix` tidak
+    lagi mengosongkan code, query kirim `code` selalu; `dbr_page.dart`: Code
+    dropdown aktif, TextField "Search Trouble" (submit keyboard), tombol
+    Tampilkan ikut kirim trouble. Tes `dbr_test.dart`: 6 kasus lolos (TL,
+    code+prefix, search trouble).
+  - Verifikasi: `py_compile` ok, web `tsc` + `vite build` lolos,
+    `flutter analyze lib` bersih, `flutter test` 140 lolos + 1 gagal yang
+    sudah ada sebelumnya di main (`activity_test.dart` catChoices).
