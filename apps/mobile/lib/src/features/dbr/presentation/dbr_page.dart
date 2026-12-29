@@ -7,8 +7,8 @@ import 'package:mte_data_center/src/core/widgets/error_view.dart';
 import 'dbr_providers.dart';
 import 'dbr_table.dart';
 
-/// DBR Breakdown: filter tanggal/CN/code + sembunyikan CONTINUE
-/// (client-side) + paginasi server. Meniru DbrPage web.
+/// DBR Breakdown: filter tanggal/CN/code/prefix + Search Trouble +
+/// sembunyikan CONTINUE (client-side) + paginasi server. Meniru DbrPage web.
 class DbrPage extends ConsumerStatefulWidget {
   const DbrPage({super.key});
 
@@ -18,16 +18,20 @@ class DbrPage extends ConsumerStatefulWidget {
 
 class _DbrPageState extends ConsumerState<DbrPage> {
   late final TextEditingController _cn;
+  late final TextEditingController _search;
 
   @override
   void initState() {
     super.initState();
-    _cn = TextEditingController(text: ref.read(dbrFilterProvider).cn);
+    final f = ref.read(dbrFilterProvider);
+    _cn = TextEditingController(text: f.cn);
+    _search = TextEditingController(text: f.trouble);
   }
 
   @override
   void dispose() {
     _cn.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -54,11 +58,11 @@ class _DbrPageState extends ConsumerState<DbrPage> {
     ref.read(dbrFilterProvider.notifier).apply(dateFrom: df, dateTo: dt);
   }
 
-  /// Dropdown Code; nonaktif selama filter prefix (Pumping/TL) aktif (web ce41a49).
+  /// Dropdown Code; tetap aktif berdampingan dengan filter prefix
+  /// (Pumping/TL) — server meng-AND prefix + code.
   Widget _codeDropdown(DbrFilter f, List<String> codeList) {
-    final hasPfx = f.prefix.isNotEmpty;
-    final dd = DropdownButton<String>(
-      value: hasPfx || f.code.isEmpty
+    return DropdownButton<String>(
+      value: f.code.isEmpty
           ? ''
           : (codeList.contains(f.code) || f.code == '__EMPTY__' ? f.code : ''),
       hint: const Text('Code: semua'),
@@ -67,15 +71,8 @@ class _DbrPageState extends ConsumerState<DbrPage> {
         const DropdownMenuItem(value: '__EMPTY__', child: Text('Code: (kosong)')),
         for (final c in codeList) DropdownMenuItem(value: c, child: Text(c)),
       ],
-      onChanged: hasPfx
-          ? null
-          : (v) => ref.read(dbrFilterProvider.notifier).apply(code: v ?? ''),
-    );
-    if (!hasPfx) return dd;
-    final label = f.prefix == 'WP' ? 'Pumping' : f.prefix == 'TL' ? 'TL' : f.prefix;
-    return Tooltip(
-      message: 'Code: semua (nonaktif saat filter $label aktif)',
-      child: dd,
+      onChanged: (v) =>
+          ref.read(dbrFilterProvider.notifier).apply(code: v ?? ''),
     );
   }
 
@@ -134,6 +131,7 @@ class _DbrPageState extends ConsumerState<DbrPage> {
                   onPressed: () => ref.read(dbrFilterProvider.notifier).apply(
                         cn: _cn.text.trim(),
                         code: f.code,
+                        trouble: _search.text,
                       ),
                   child: const Text('Tampilkan'),
                 ),
@@ -144,7 +142,7 @@ class _DbrPageState extends ConsumerState<DbrPage> {
                       ref.read(dbrFilterProvider.notifier).setHideContinue(v),
                 ),
                 Tooltip(
-                  message: 'Tampilkan hanya unit Pumping (C/N diawali WP) — semua code',
+                  message: 'Tampilkan hanya unit Pumping (C/N diawali WP)',
                   child: FilterChip(
                     label: const Text('Pumping'),
                     selected: f.pumping,
@@ -153,12 +151,27 @@ class _DbrPageState extends ConsumerState<DbrPage> {
                   ),
                 ),
                 Tooltip(
-                  message: 'Tampilkan hanya unit Lighting (C/N diawali TL) — semua code',
+                  message: 'Tampilkan hanya unit Lighting (C/N diawali TL)',
                   child: FilterChip(
                     label: const Text('TL'),
                     selected: f.tl,
                     onSelected: (v) =>
                         ref.read(dbrFilterProvider.notifier).setTl(v),
+                  ),
+                ),
+                SizedBox(
+                  width: 180,
+                  child: TextField(
+                    controller: _search,
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                      labelText: 'Search Trouble',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (v) => ref
+                        .read(dbrFilterProvider.notifier)
+                        .apply(trouble: v),
                   ),
                 ),
               ],
